@@ -1,0 +1,34 @@
+apiVersion: v2
+name: ethereum-devops
+description: A Helm chart for Ethereum DevOps Toolkit
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - ethereum
+  - devops
+  - blockchain
+  - monitoring
+home: https://github.com/your-org/ethereum-devops-toolkit
+sources:
+  - https://github.com/your-org/ethereum-devops-toolkit
+maintainers:
+  - name: DevOps Team
+    email: devops@example.com
+dependencies:
+  - name: postgresql
+    version: "12.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: postgresql.enabled
+  - name: redis
+    version: "17.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    condition: redis.enabled
+  - name: prometheus
+    version: "23.x.x"
+    repository: https://prometheus-community.github.io/helm-charts
+    condition: prometheus.enabled
+  - name: grafana
+    version: "6.x.x"
+    repository: https://grafana.github.io/helm-charts
+    condition: grafana.enabled

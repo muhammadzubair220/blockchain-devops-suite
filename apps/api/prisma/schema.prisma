@@ -1,0 +1,518 @@
+// Prisma schema for Ethereum DevOps Toolkit
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Management
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  name        String
+  role        Role     @default(DEVELOPER)
+  avatar      String?
+  web3Address String?  @unique
+  
+  // Preferences
+  theme         String  @default("light")
+  notifications Boolean @default(true)
+  timezone      String  @default("UTC")
+  
+  // Relationships
+  pipelines     Pipeline[]
+  deployments   Deployment[]
+  scanResults   SecurityScan[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("users")
+}
+
+enum Role {
+  ADMIN
+  DEVELOPER
+  VIEWER
+}
+
+// Ethereum Network Management
+model EthereumNetwork {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  chainId     Int         @unique
+  networkType NetworkType
+  consensus   ConsensusType
+  
+  // Endpoints
+  rpcEndpoint String
+  wsEndpoint  String?
+  explorerUrl String?
+  
+  // Configuration
+  blockTime   Float
+  gasLimit    String
+  chainConfig Json?
+  
+  // Status and Metrics
+  status           NetworkStatus @default(INACTIVE)
+  blockHeight      BigInt        @default(0)
+  currentBlockTime Float         @default(0)
+  gasPrice         String        @default("0")
+  difficulty       String?
+  hashRate         String?
+  validatorCount   Int?
+  activeValidators Int?
+  peerCount        Int           @default(0)
+  syncProgress     Float         @default(0)
+  lastUpdated      DateTime      @default(now())
+  
+  // Relationships
+  nodes       EthereumNode[]
+  deployments Deployment[]
+  pipelines   Pipeline[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("ethereum_networks")
+}
+
+enum NetworkType {
+  MAINNET
+  TESTNET
+  DEVNET
+  PRIVATE
+}
+
+enum ConsensusType {
+  POW
+  POS
+  POA
+}
+
+enum NetworkStatus {
+  ACTIVE
+  INACTIVE
+  SYNCING
+  ERROR
+  MAINTENANCE
+}
+
+model EthereumNode {
+  id        String     @id @default(uuid())
+  name      String
+  client    NodeClient
+  version   String
+  endpoint  String
+  status    NodeStatus @default(STOPPED)
+  region    String
+  
+  // Resources
+  cpu     String
+  memory  String
+  storage String
+  
+  // Metrics
+  uptime       Float @default(0)
+  cpuUsage     Float @default(0)
+  memoryUsage  Float @default(0)
+  diskUsage    Float @default(0)
+  networkIn    String @default("0")
+  networkOut   String @default("0")
+  
+  // Relationships
+  networkId String
+  network   EthereumNetwork @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("ethereum_nodes")
+}
+
+enum NodeClient {
+  GETH
+  BESU
+  NETHERMIND
+  ERIGON
+}
+
+enum NodeStatus {
+  RUNNING
+  STOPPED
+  ERROR
+  SYNCING
+}
+
+// Pipeline Management
+model Pipeline {
+  id          String @id @default(uuid())
+  name        String
+  description String?
+  
+  // Repository
+  repositoryUrl    String
+  repositoryBranch String @default("main")
+  repositoryPath   String @default("/")
+  
+  // Configuration
+  timeout         Int     @default(3600)
+  maxRetries      Int     @default(3)
+  retryDelay      Int     @default(60)
+  requireApproval Boolean @default(false)
+  scanEnabled     Boolean @default(true)
+  blockOnVulns    Boolean @default(true)
+  
+  // Resources
+  cpu     String @default("1")
+  memory  String @default("2Gi")
+  storage String @default("10Gi")
+  
+  // Status
+  status   PipelineStatus @default(PENDING)
+  isActive Boolean        @default(true)
+  tags     String[]
+  
+  // Relationships
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+  
+  networkId String?
+  network   EthereumNetwork? @relation(fields: [networkId], references: [id])
+  
+  stages      PipelineStage[]
+  runs        PipelineRun[]
+  triggers    PipelineTrigger[]
+  deployments Deployment[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("pipelines")
+}
+
+model PipelineStage {
+  id          String @id @default(uuid())
+  name        String
+  description String?
+  order       Int
+  status      PipelineStatus @default(PENDING)
+  
+  // Execution
+  startedAt   DateTime?
+  completedAt DateTime?
+  duration    Float?
+  logs        String[]
+  environment Json?
+  
+  // Relationships
+  pipelineId String
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  
+  artifacts PipelineArtifact[]
+  runStages PipelineRunStage[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("pipeline_stages")
+}
+
+model PipelineArtifact {
+  id   String @id @default(uuid())
+  name String
+  url  String
+  size BigInt
+  type String
+  
+  // Relationships
+  stageId String
+  stage   PipelineStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  
+  @@map("pipeline_artifacts")
+}
+
+model PipelineTrigger {
+  id            String      @id @default(uuid())
+  type          TriggerType
+  configuration Json
+  enabled       Boolean     @default(true)
+  
+  // Relationships
+  pipelineId String
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  
+  @@map("pipeline_triggers")
+}
+
+model PipelineRun {
+  id        String @id @default(uuid())
+  runNumber Int
+  status    PipelineStatus @default(PENDING)
+  
+  // Trigger information
+  triggeredByType TriggerType
+  triggeredById   String?
+  triggerMetadata Json?
+  
+  // Execution
+  startedAt   DateTime
+  completedAt DateTime?
+  duration    Float?
+  branch      String?
+  commit      String?
+  environment Json?
+  
+  // Relationships
+  pipelineId String
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  
+  stages PipelineRunStage[]
+  
+  createdAt DateTime @default(now())
+  
+  @@map("pipeline_runs")
+}
+
+model PipelineRunStage {
+  id     String @id @default(uuid())
+  status PipelineStatus @default(PENDING)
+  
+  // Execution
+  startedAt   DateTime?
+  completedAt DateTime?
+  duration    Float?
+  logs        String[]
+  
+  // Relationships
+  runId   String
+  run     PipelineRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
+  stageId String
+  stage   PipelineStage @relation(fields: [stageId], references: [id])
+  
+  createdAt DateTime @default(now())
+  
+  @@map("pipeline_run_stages")
+}
+
+enum PipelineStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+  CANCELLED
+  SKIPPED
+}
+
+enum TriggerType {
+  WEBHOOK
+  SCHEDULE
+  MANUAL
+  GIT_PUSH
+  GIT_PR
+  USER
+  API
+}
+
+// Security Management
+model SecurityScan {
+  id   String   @id @default(uuid())
+  name String
+  
+  // Target
+  targetType       TargetType
+  targetIdentifier String
+  targetVersion    String?
+  targetBranch     String?
+  
+  // Scanner
+  scanType          ScanType
+  scannerName       String
+  scannerVersion    String
+  scannerConfig     Json?
+  
+  // Results
+  severity        VulnerabilitySeverity @default(LOW)
+  status          ScanStatus            @default(PENDING)
+  
+  // Summary
+  totalVulns    Int @default(0)
+  criticalCount Int @default(0)
+  highCount     Int @default(0)
+  mediumCount   Int @default(0)
+  lowCount      Int @default(0)
+  fixedCount    Int @default(0)
+  newCount      Int @default(0)
+  
+  // Metrics
+  scanDuration  Float?
+  filesScanned  Int?
+  linesOfCode   Int?
+  coverage      Float?
+  
+  // Metadata
+  triggeredById String?
+  pipelineId    String?
+  environment   String?
+  tags          String[]
+  
+  // Relationships
+  triggeredBy     User?           @relation(fields: [triggeredById], references: [id])
+  vulnerabilities Vulnerability[]
+  
+  startedAt   DateTime
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("security_scans")
+}
+
+model Vulnerability {
+  id          String                @id @default(uuid())
+  cveId       String?
+  title       String
+  description String
+  severity    VulnerabilitySeverity
+  score       Float?
+  category    String
+  component   String?
+  version     String?
+  fixedVersion String?
+  
+  // Location
+  file   String?
+  line   Int?
+  column Int?
+  
+  // References and remediation
+  references        String[]
+  remediation       String?
+  remediationEffort RemediationEffort?
+  priority          Priority?
+  
+  status VulnerabilityStatus @default(OPEN)
+  
+  // Relationships
+  scanId String
+  scan   SecurityScan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  
+  discoveredAt DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  @@map("vulnerabilities")
+}
+
+enum TargetType {
+  REPOSITORY
+  CONTAINER
+  INFRASTRUCTURE
+  APPLICATION
+}
+
+enum ScanType {
+  SAST
+  DAST
+  CONTAINER
+  IAC
+  DEPENDENCY
+  SECRET
+  COMPLIANCE
+}
+
+enum ScanStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum VulnerabilitySeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum VulnerabilityStatus {
+  OPEN
+  FIXED
+  IGNORED
+  FALSE_POSITIVE
+}
+
+enum RemediationEffort {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+// Deployment Management
+model Deployment {
+  id          String            @id @default(uuid())
+  name        String
+  environment DeploymentEnvironment
+  status      DeploymentStatus  @default(PENDING)
+  version     String
+  
+  // Resources
+  cpu      String
+  memory   String
+  replicas Int    @default(1)
+  
+  // Health Check
+  healthEndpoint String
+  healthStatus   HealthStatus @default(UNKNOWN)
+  lastHealthCheck DateTime?
+  
+  // Relationships
+  pipelineId String?
+  pipeline   Pipeline? @relation(fields: [pipelineId], references: [id])
+  
+  networkId String?
+  network   EthereumNetwork? @relation(fields: [networkId], references: [id])
+  
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@map("deployments")
+}
+
+enum DeploymentEnvironment {
+  DEVELOPMENT
+  STAGING
+  PRODUCTION
+}
+
+enum DeploymentStatus {
+  PENDING
+  DEPLOYING
+  DEPLOYED
+  FAILED
+  ROLLED_BACK
+}
+
+enum HealthStatus {
+  HEALTHY
+  UNHEALTHY
+  UNKNOWN
+}
