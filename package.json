@@ -1,7 +1,7 @@
 {
-  "name": "ethereum-devops-toolkit",
+  "name": "blockchain-devops-suite",
   "version": "1.0.0",
-  "description": "Comprehensive DevOps platform for Ethereum network testing, deployment automation, and monitoring",
+  "description": "Comprehensive DevSecOps platform for blockchain network testing, deployment automation, and monitoring",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -37,6 +37,28 @@
     "prettier": "^3.2.0",
     "eslint": "^8.57.0"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/muhammadzubair220/blockchain-devops-suite.git"
+  },
+  "bugs": {
+    "url": "https://github.com/muhammadzubair220/blockchain-devops-suite/issues"
+  },
+  "homepage": "https://github.com/muhammadzubair220/blockchain-devops-suite#readme",
+  "keywords": [
+    "blockchain",
+    "ethereum",
+    "devops",
+    "devsecops",
+    "kubernetes",
+    "docker",
+    "terraform",
+    "web3",
+    "smart-contracts",
+    "monitoring"
+  ],
+  "author": "Muhammad Zubair",
+  "license": "MIT",
   "engines": {
     "node": ">=20.0.0",
     "npm": ">=10.0.0"
